@@ -272,6 +272,7 @@ Glance can also be installed through the following 3rd party channels:
 * [Hostinger](https://www.hostinger.com/vps/docker/glance)
 * [Coolify.io](https://coolify.io/docs/services/glance/)
 * [Podway](https://podway.io/start?app=glance&ref=docs-glance)
+* [![Deploy on Weeny.Cloud](https://weeny.cloud/deploy-on-weeny-cloud.svg)](https://weeny.cloud/deploy/glance) Runs Glance on a Weeny Cloud VM with private HTTPS and a starter RSS dashboard.
 
 <hr>
 </details>
