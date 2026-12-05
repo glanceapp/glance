@@ -61,18 +61,21 @@ function enableLoginButtonIfCriteriaMet() {
            usernameValue === state.lastUsername
         && passwordValue === state.lastPassword;
 
-    loginButton.disabled = !(
+    const isDisabled = !(
            usernameValid
         && passwordValid
         && !isUsingLastCredentials
         && !state.isLoading
         && !state.isRateLimited
     );
+
+    // Keep the button in the tab order so keyboard users can reach it.
+    loginButton.attr("aria-disabled", isDisabled);
 }
 
 function handleKeydown(event) {
     if (event.key === "Enter") {
-        const isDisabled = loginButton.disabled;
+        const isDisabled = loginButton.getAttribute("aria-disabled") === "true";
         if (!isDisabled) {
             handleLoginAttempt();
         }
@@ -86,12 +89,16 @@ usernameInput.on("input", enableLoginButtonIfCriteriaMet);
 passwordInput.on("input", enableLoginButtonIfCriteriaMet);
 
 async function handleLoginAttempt() {
+    if (loginButton.getAttribute("aria-disabled") === "true") {
+        return;
+    }
+
     state.lastUsername = usernameInput.value;
     state.lastPassword = passwordInput.value;
     errorMessage.text("");
 
-    loginButton.disable();
     state.isLoading = true;
+    enableLoginButtonIfCriteriaMet();
 
     const response = await fetch(AUTH_ENDPOINT, {
         method: "POST",
@@ -135,6 +142,9 @@ async function handleLoginAttempt() {
         errorMessage.text(lang.unknownError);
         passwordInput.focus();
     }
+
+    enableLoginButtonIfCriteriaMet();
 }
 
-loginButton.disable().on("click", handleLoginAttempt);
+enableLoginButtonIfCriteriaMet();
+loginButton.on("click", handleLoginAttempt);
