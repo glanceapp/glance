@@ -198,7 +198,7 @@ func Collect(req *SystemInfoRequest) (*SystemInfo, []error) {
 		addErr(fmt.Errorf("getting swap memory info: %v", err))
 	}
 
-	// currently disabled on Windows because it requires elevated privilidges, otherwise
+	// currently disabled on Windows because it requires elevated privileges, otherwise
 	// keeps returning a single sensor with key "ACPI\\ThermalZone\\TZ00_0" which
 	// doesn't seem to be the CPU sensor or correspond to anything useful when
 	// compared against the temperatures Libre Hardware Monitor reports.
