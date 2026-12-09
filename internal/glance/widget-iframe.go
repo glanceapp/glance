@@ -27,7 +27,7 @@ func (widget *iframeWidget) initialize() error {
 		return fmt.Errorf("parsing URL: %v", err)
 	}
 
-	if widget.Height == 50 {
+	if widget.Height == 0 {
 		widget.Height = 300
 	} else if widget.Height < 50 {
 		widget.Height = 50
