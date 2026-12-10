@@ -371,7 +371,7 @@ Choose one of the following methods:
 <summary><strong>Build binary with Go</strong></summary>
 <br>
 
-Requirements: [Go](https://go.dev/dl/) >= v1.23
+Requirements: [Go](https://go.dev/dl/) at or above the version in [`go.mod`](go.mod). With [automatic toolchain switching](https://go.dev/doc/toolchain) enabled, Go 1.21 or later can download the required version for you.
 
 To build the project for your current OS and architecture, run:
 
