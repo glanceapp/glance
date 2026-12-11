@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	utls "github.com/refraction-networking/utls"
@@ -224,7 +225,12 @@ func (widget *redditWidget) fetchSubredditPosts() (forumPostList, error) {
 	request.Header = headers
 
 	if !app.enabled {
-		token, err := getRedditGuestToken()
+		tokenClient := client
+		if widget.Proxy.client != nil {
+			tokenClient = widget.Proxy.client
+		}
+
+		token, err := getRedditGuestToken(tokenClient)
 		if err != nil {
 			fmt.Printf("Error fetching reddit guest token: %v\n", err)
 			return nil, errors.New("could not solve reddit challenge")
@@ -362,37 +368,55 @@ var (
 	redditTokenPattern     = regexp.MustCompile(`name="jsc_token"\s+value="([^"]+)"`)
 )
 
-// Allows all widget instances to share a single guest token, since we don't want to draw
-// too much attention by making a lot of requests to the flow that allows us to obtain
-// the token required to access the API endpoints
-var getRedditGuestToken = func() func() (string, error) {
-	var lastUpdate time.Time
-	var cachedToken string
+// Allows all widget instances that share a client to share a single guest token, since we don't
+// want to draw too much attention by making a lot of requests to the flow that allows us to obtain
+// the token required to access the API endpoints. The cache is keyed by client because a widget
+// with a proxy has to solve the challenge from the same address the listing request uses.
+var getRedditGuestToken = func() func(client requestDoer) (string, error) {
+	type tokenCache struct {
+		lastUpdate time.Time
+		token      string
+		fetch      func() (string, error)
+	}
 
-	return NewSingleflight(func() (string, error) {
-		// Caching for 6 hours is a bit arbitrary, the token is valid for 24 hours,
-		// but we want to keep the cache time short in the event that a token becomes invalid
-		// for whatever reason, since we don't have a way to force refresh it
-		if time.Since(lastUpdate) < 6*time.Hour && cachedToken != "" {
-			return cachedToken, nil
+	var mutex sync.Mutex
+	caches := map[requestDoer]*tokenCache{}
+
+	return func(client requestDoer) (string, error) {
+		mutex.Lock()
+		cache, ok := caches[client]
+		if !ok {
+			cache = &tokenCache{}
+			cache.fetch = NewSingleflight(func() (string, error) {
+				// Caching for 6 hours is a bit arbitrary, the token is valid for 24 hours,
+				// but we want to keep the cache time short in the event that a token becomes invalid
+				// for whatever reason, since we don't have a way to force refresh it
+				if time.Since(cache.lastUpdate) < 6*time.Hour && cache.token != "" {
+					return cache.token, nil
+				}
+
+				token, err := fetchRedditGuestToken(client)
+				if err != nil {
+					if cache.token != "" {
+						fmt.Printf("Error fetching new reddit guest token, using cached value: %v\n", err)
+						return cache.token, nil
+					}
+					return "", err
+				}
+
+				cache.lastUpdate = time.Now()
+				cache.token = token
+				return token, nil
+			})
+			caches[client] = cache
 		}
+		mutex.Unlock()
 
-		token, err := fetchRedditGuestToken()
-		if err != nil {
-			if cachedToken != "" {
-				fmt.Printf("Error fetching new reddit guest token, using cached value: %v\n", err)
-				return cachedToken, nil
-			}
-			return "", err
-		}
-
-		lastUpdate = time.Now()
-		cachedToken = token
-		return token, nil
-	})
+		return cache.fetch()
+	}
 }()
 
-func fetchRedditGuestToken() (string, error) {
+func fetchRedditGuestToken(client requestDoer) (string, error) {
 	request, err := http.NewRequest("GET", "https://www.reddit.com/", nil)
 	if err != nil {
 		return "", err
@@ -400,7 +424,7 @@ func fetchRedditGuestToken() (string, error) {
 
 	setBrowserUserAgentHeader(request)
 
-	response, err := redditHTTPClient.Do(request)
+	response, err := client.Do(request)
 	if err != nil {
 		return "", err
 	}
@@ -442,7 +466,7 @@ func fetchRedditGuestToken() (string, error) {
 
 	setBrowserUserAgentHeader(request)
 
-	response, err = redditHTTPClient.Do(request)
+	response, err = client.Do(request)
 	if err != nil {
 		return "", err
 	}
