@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	utls "github.com/refraction-networking/utls"
@@ -168,7 +169,7 @@ func (widget *redditWidget) parseCustomCommentsURL(subreddit, postId, postPath s
 }
 
 func (widget *redditWidget) fetchSubredditPosts() (forumPostList, error) {
-	var client requestDoer = redditHTTPClient
+	proxy := proxyOptionsField{client: redditHTTPClient}
 	var requestURL string
 	var headers http.Header
 
@@ -214,7 +215,7 @@ func (widget *redditWidget) fetchSubredditPosts() (forumPostList, error) {
 	if widget.RequestURLTemplate != "" {
 		requestURL = strings.ReplaceAll(widget.RequestURLTemplate, "{REQUEST-URL}", requestURL)
 	} else if widget.Proxy.client != nil {
-		client = widget.Proxy.client
+		proxy = widget.Proxy
 	}
 
 	request, err := http.NewRequest("GET", requestURL, nil)
@@ -224,7 +225,7 @@ func (widget *redditWidget) fetchSubredditPosts() (forumPostList, error) {
 	request.Header = headers
 
 	if !app.enabled {
-		token, err := getRedditGuestToken()
+		token, err := getRedditGuestToken(proxy)
 		if err != nil {
 			fmt.Printf("Error fetching reddit guest token: %v\n", err)
 			return nil, errors.New("could not solve reddit challenge")
@@ -232,7 +233,7 @@ func (widget *redditWidget) fetchSubredditPosts() (forumPostList, error) {
 		request.Header.Set("Authorization", "Bearer "+token)
 	}
 
-	responseJson, err := decodeJsonFromRequest[subredditResponseJson](client, request)
+	responseJson, err := decodeJsonFromRequest[subredditResponseJson](proxy.client, request)
 	if err != nil {
 		return nil, err
 	}
@@ -362,10 +363,26 @@ var (
 	redditTokenPattern     = regexp.MustCompile(`name="jsc_token"\s+value="([^"]+)"`)
 )
 
-// Allows all widget instances to share a single guest token, since we don't want to draw
-// too much attention by making a lot of requests to the flow that allows us to obtain
-// the token required to access the API endpoints
-var getRedditGuestToken = func() func() (string, error) {
+var (
+	redditGuestTokenMu sync.Mutex
+	redditGuestTokens  = make(map[proxyOptionsField]func() (string, error))
+)
+
+func getRedditGuestToken(proxy proxyOptionsField) (string, error) {
+	// Share a token across widgets with identical proxy settings.
+	client := proxy.client
+	proxy.client = nil
+	redditGuestTokenMu.Lock()
+	get := redditGuestTokens[proxy]
+	if get == nil {
+		get = newRedditGuestTokenGetter(client)
+		redditGuestTokens[proxy] = get
+	}
+	redditGuestTokenMu.Unlock()
+	return get()
+}
+
+func newRedditGuestTokenGetter(client *http.Client) func() (string, error) {
 	var lastUpdate time.Time
 	var cachedToken string
 
@@ -377,7 +394,7 @@ var getRedditGuestToken = func() func() (string, error) {
 			return cachedToken, nil
 		}
 
-		token, err := fetchRedditGuestToken()
+		token, err := fetchRedditGuestToken(client)
 		if err != nil {
 			if cachedToken != "" {
 				fmt.Printf("Error fetching new reddit guest token, using cached value: %v\n", err)
@@ -390,9 +407,9 @@ var getRedditGuestToken = func() func() (string, error) {
 		cachedToken = token
 		return token, nil
 	})
-}()
+}
 
-func fetchRedditGuestToken() (string, error) {
+func fetchRedditGuestToken(client *http.Client) (string, error) {
 	request, err := http.NewRequest("GET", "https://www.reddit.com/", nil)
 	if err != nil {
 		return "", err
@@ -400,7 +417,7 @@ func fetchRedditGuestToken() (string, error) {
 
 	setBrowserUserAgentHeader(request)
 
-	response, err := redditHTTPClient.Do(request)
+	response, err := client.Do(request)
 	if err != nil {
 		return "", err
 	}
@@ -442,7 +459,7 @@ func fetchRedditGuestToken() (string, error) {
 
 	setBrowserUserAgentHeader(request)
 
-	response, err = redditHTTPClient.Do(request)
+	response, err = client.Do(request)
 	if err != nil {
 		return "", err
 	}

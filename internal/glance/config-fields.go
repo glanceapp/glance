@@ -223,6 +223,7 @@ func (p *proxyOptionsField) UnmarshalYAML(node *yaml.Node) error {
 		timeout = time.Duration(p.Timeout)
 	}
 
+	p.URL = proxyURL
 	p.client = &http.Client{
 		Timeout: timeout,
 		Transport: &http.Transport{
