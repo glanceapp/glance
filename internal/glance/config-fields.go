@@ -192,6 +192,7 @@ type proxyOptionsField struct {
 	AllowInsecure bool          `yaml:"allow-insecure"`
 	Timeout       durationField `yaml:"timeout"`
 	client        *http.Client  `yaml:"-"`
+	parsedURL     *url.URL      `yaml:"-"`
 }
 
 func (p *proxyOptionsField) UnmarshalYAML(node *yaml.Node) error {
@@ -223,6 +224,7 @@ func (p *proxyOptionsField) UnmarshalYAML(node *yaml.Node) error {
 		timeout = time.Duration(p.Timeout)
 	}
 
+	p.parsedURL = parsedUrl
 	p.client = &http.Client{
 		Timeout: timeout,
 		Transport: &http.Transport{
