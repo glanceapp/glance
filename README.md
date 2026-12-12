@@ -392,6 +392,15 @@ Alternatively, if you just want to run the app without creating a binary, like w
 ```bash
 go run .
 ```
+
+**Android / Termux:** Glance is pure Go, so a static arm64 build runs in
+[Termux](https://termux.dev) on Android without any extra toolchain:
+
+```bash
+CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -o build/glance .
+```
+
+CI builds this target in the `Android` workflow.
 <hr>
 </details>
 

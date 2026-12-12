@@ -1,0 +1,37 @@
+name: Android
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout the target Git reference
+        uses: actions/checkout@v4
+
+      - name: Set up Golang
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      # Glance is pure Go, so a static linux/arm64 build runs on Android
+      # (Termux) as well - bionic libc is irrelevant when nothing links
+      # against it.
+      - name: Build for Android (Termux, arm64)
+        run: |
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 \
+            go build -trimpath -ldflags "-s -w" -o dist/glance-android-arm64 .
+
+      - name: Upload the Android binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: glance-android-arm64
+          path: dist/glance-android-arm64
