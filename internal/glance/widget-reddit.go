@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	utls "github.com/refraction-networking/utls"
@@ -224,7 +225,7 @@ func (widget *redditWidget) fetchSubredditPosts() (forumPostList, error) {
 	request.Header = headers
 
 	if !app.enabled {
-		token, err := getRedditGuestToken()
+		token, err := getRedditGuestToken(client)
 		if err != nil {
 			fmt.Printf("Error fetching reddit guest token: %v\n", err)
 			return nil, errors.New("could not solve reddit challenge")
@@ -362,10 +363,23 @@ var (
 	redditTokenPattern     = regexp.MustCompile(`name="jsc_token"\s+value="([^"]+)"`)
 )
 
-// Allows all widget instances to share a single guest token, since we don't want to draw
-// too much attention by making a lot of requests to the flow that allows us to obtain
-// the token required to access the API endpoints
-var getRedditGuestToken = func() func() (string, error) {
+// Allows all widget instances that share an HTTP client to use a single guest token, since we
+// don't want to draw too much attention by making a lot of requests to the flow that allows us to
+// obtain the token required to access the API endpoints. Tokens are cached per client so that a
+// widget with a proxy solves the challenge through that proxy instead of reusing a token that was
+// obtained from the server's own address
+var redditGuestTokenGetters sync.Map
+
+func getRedditGuestToken(client requestDoer) (string, error) {
+	getter, ok := redditGuestTokenGetters.Load(client)
+	if !ok {
+		getter, _ = redditGuestTokenGetters.LoadOrStore(client, newRedditGuestTokenGetter(client))
+	}
+
+	return getter.(func() (string, error))()
+}
+
+func newRedditGuestTokenGetter(client requestDoer) func() (string, error) {
 	var lastUpdate time.Time
 	var cachedToken string
 
@@ -377,7 +391,7 @@ var getRedditGuestToken = func() func() (string, error) {
 			return cachedToken, nil
 		}
 
-		token, err := fetchRedditGuestToken()
+		token, err := fetchRedditGuestToken(client)
 		if err != nil {
 			if cachedToken != "" {
 				fmt.Printf("Error fetching new reddit guest token, using cached value: %v\n", err)
@@ -390,9 +404,9 @@ var getRedditGuestToken = func() func() (string, error) {
 		cachedToken = token
 		return token, nil
 	})
-}()
+}
 
-func fetchRedditGuestToken() (string, error) {
+func fetchRedditGuestToken(client requestDoer) (string, error) {
 	request, err := http.NewRequest("GET", "https://www.reddit.com/", nil)
 	if err != nil {
 		return "", err
@@ -400,7 +414,7 @@ func fetchRedditGuestToken() (string, error) {
 
 	setBrowserUserAgentHeader(request)
 
-	response, err := redditHTTPClient.Do(request)
+	response, err := client.Do(request)
 	if err != nil {
 		return "", err
 	}
@@ -442,7 +456,7 @@ func fetchRedditGuestToken() (string, error) {
 
 	setBrowserUserAgentHeader(request)
 
-	response, err = redditHTTPClient.Do(request)
+	response, err = client.Do(request)
 	if err != nil {
 		return "", err
 	}
