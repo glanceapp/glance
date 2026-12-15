@@ -215,6 +215,8 @@ func newApplication(c *config) (*application, error) {
 
 	if config.Branding.AppIconURL == "" {
 		config.Branding.AppIconURL = app.StaticAssetPath("app-icon.png")
+	} else {
+		config.Branding.AppIconURL = app.resolveUserDefinedAssetPath(config.Branding.AppIconURL)
 	}
 
 	if config.Branding.AppBackgroundColor == "" {

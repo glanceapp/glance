@@ -3,8 +3,8 @@
 <p align="center">
   <a href="#installation">Install</a> •
   <a href="docs/configuration.md#configuring-glance">Configuration</a> •
-  <a href="https://discord.com/invite/7KQ7Xa9kJd">Discord</a> •
-  <a href="https://github.com/sponsors/glanceapp">Sponsor</a>
+  <a href="https://glance.demo.simafri.com/home">Demo</a> •
+  <a href="https://discord.com/invite/7KQ7Xa9kJd">Discord</a> 
 </p>
 <p align="center">
   <a href="https://github.com/glanceapp/community-widgets">Community widgets</a> •
@@ -272,8 +272,10 @@ Glance can also be installed through the following 3rd party channels:
 * [Hostinger](https://www.hostinger.com/vps/docker/glance)
 * [Coolify.io](https://coolify.io/docs/services/glance/)
 * [Podway](https://podway.io/start?app=glance&ref=docs-glance)
+* [Simafri](https://www.simafri.com/en/guides/self-host-glance/)
 * [CoreHost](https://corehost.io/p/glance?utm_source=github&utm_medium=readme)
 * [Weeny Cloud](https://weeny.cloud/deploy/glance)
+* [NodeRings](https://noderings.com/deploy/glance)
 
 <hr>
 </details>
