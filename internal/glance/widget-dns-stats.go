@@ -149,6 +149,7 @@ type dnsStatsBlockedDomain struct {
 }
 
 type adguardStatsResponse struct {
+	TimeUnits         string           `json:"time_units"`
 	TotalQueries      int              `json:"num_dns_queries"`
 	QueriesSeries     []int            `json:"dns_queries"`
 	BlockedQueries    int              `json:"num_blocked_filtering"`
@@ -211,6 +212,13 @@ func fetchAdguardStats(instanceURL string, allowInsecure bool, username, passwor
 	}
 
 	if noGraph {
+		return stats, nil
+	}
+
+	// AdGuard returns daily instead of hourly data points when the statistics
+	// retention period is longer than 7 days
+	if responseJson.TimeUnits == "days" {
+		slog.Warn("DNS stats for adguard: graph requires hourly statistics, set the statistics retention period to 7 days or less")
 		return stats, nil
 	}
 
