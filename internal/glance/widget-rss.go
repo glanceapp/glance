@@ -169,11 +169,16 @@ func (widget *rssWidget) fetchItemsFromFeeds() (rssFeedItemList, error) {
 			continue
 		}
 
+		// Only skip items whose link was already seen in another feed, items
+		// within the same feed can share a link or have no link at all
 		for _, item := range feeds[i] {
 			if _, exists := seen[item.Link]; exists {
 				continue
 			}
 			entries = append(entries, item)
+		}
+
+		for _, item := range feeds[i] {
 			seen[item.Link] = struct{}{}
 		}
 	}
