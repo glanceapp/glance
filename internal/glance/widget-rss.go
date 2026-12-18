@@ -273,15 +273,9 @@ func (widget *rssWidget) fetchItemsFromFeedTask(request rssFeedRequest) ([]rssFe
 			}
 
 			if err == nil {
-				var link string
-
-				if len(item.Link) > 0 && item.Link[0] == '/' {
-					link = item.Link
-				} else {
-					link = "/" + item.Link
+				if itemUrl, err := url.Parse(item.Link); err == nil {
+					rssItem.Link = parsedUrl.ResolveReference(itemUrl).String()
 				}
-
-				rssItem.Link = parsedUrl.Scheme + "://" + parsedUrl.Host + link
 			}
 		}
 
