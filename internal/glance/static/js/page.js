@@ -107,6 +107,7 @@ function setupSearchBoxes() {
         const defaultSearchUrl = widget.dataset.defaultSearchUrl;
         const target = widget.dataset.target || "_blank";
         const newTab = widget.dataset.newTab === "true";
+        const clearOnSearch = widget.dataset.clearOnSearch !== "false";
         const inputElement = widget.getElementsByClassName("search-input")[0];
         const bangElement = widget.getElementsByClassName("search-bang")[0];
         const bangs = widget.querySelectorAll(".search-bangs > input");
@@ -151,8 +152,10 @@ function setupSearchBoxes() {
                 }
 
                 lastQuery = query;
-                inputElement.value = "";
-                changeCurrentBang(null);
+                if (clearOnSearch) {
+                    inputElement.value = "";
+                    changeCurrentBang(null);
+                }
 
                 return;
             }

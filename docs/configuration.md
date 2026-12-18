@@ -1235,6 +1235,7 @@ Preview:
 | ---- | ---- | -------- | ------- |
 | search-engine | string | no | duckduckgo |
 | new-tab | boolean | no | false |
+| clear-on-search | boolean | no | true |
 | autofocus | boolean | no | false |
 | target | string | no | _blank |
 | placeholder | string | no | Type here to search… |
@@ -1254,6 +1255,9 @@ Either a value from the table below or a URL to a custom search engine. Use `{QU
 
 ##### `new-tab`
 When set to `true`, swaps the shortcuts for showing results in the same or new tab, defaulting to showing results in a new tab.
+
+##### `clear-on-search`
+When set to `false`, keeps the query and the active bang in the search input after a search is submitted. Defaults to `true` to preserve the existing behavior.
 
 ##### `autofocus`
 When set to `true`, automatically focuses the search input on page load.
