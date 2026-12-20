@@ -1,10 +1,8 @@
 package glance
 
 import (
-	"crypto/tls"
 	"fmt"
 	"html/template"
-	"net/http"
 	"net/url"
 	"regexp"
 	"strconv"
@@ -187,11 +185,13 @@ func (i *customIconField) UnmarshalYAML(node *yaml.Node) error {
 	return nil
 }
 
+type proxyOptions struct {
+}
+
 type proxyOptionsField struct {
 	URL           string        `yaml:"url"`
 	AllowInsecure bool          `yaml:"allow-insecure"`
 	Timeout       durationField `yaml:"timeout"`
-	client        *http.Client  `yaml:"-"`
 }
 
 func (p *proxyOptionsField) UnmarshalYAML(node *yaml.Node) error {
@@ -209,11 +209,11 @@ func (p *proxyOptionsField) UnmarshalYAML(node *yaml.Node) error {
 		return nil
 	}
 
-	if p.URL != "" {
-		proxyURL = p.URL
+	if p.URL == "" {
+		p.URL = proxyURL
 	}
 
-	parsedUrl, err := url.Parse(proxyURL)
+	_, err := url.Parse(proxyURL)
 	if err != nil {
 		return fmt.Errorf("parsing proxy URL: %v", err)
 	}
@@ -223,13 +223,8 @@ func (p *proxyOptionsField) UnmarshalYAML(node *yaml.Node) error {
 		timeout = time.Duration(p.Timeout)
 	}
 
-	p.client = &http.Client{
-		Timeout: timeout,
-		Transport: &http.Transport{
-			Proxy:           http.ProxyURL(parsedUrl),
-			TLSClientConfig: &tls.Config{InsecureSkipVerify: p.AllowInsecure},
-		},
-	}
+	p.URL = proxyURL
+	p.Timeout = durationField(timeout)
 
 	return nil
 }

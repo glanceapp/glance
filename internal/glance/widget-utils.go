@@ -11,9 +11,12 @@ import (
 	"math/rand/v2"
 	"net/http"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"golang.org/x/net/html"
 )
 
 var (
@@ -251,4 +254,38 @@ func workerPoolDo[I any, O any](job *workerPoolJob[I, O]) ([]O, []error, error) 
 	}
 
 	return results, errs, err
+}
+
+func nodeAttribute(node *html.Node, attrName string) string {
+	for _, attr := range node.Attr {
+		if attr.Key == attrName {
+			return attr.Val
+		}
+	}
+	return ""
+}
+
+func nodeAttributePresent(node *html.Node, attrName string) bool {
+	for _, attr := range node.Attr {
+		if attr.Key == attrName {
+			return true
+		}
+	}
+	return false
+}
+
+func tryParseInt(value string) int {
+	i, _ := strconv.Atoi(value)
+	return i
+}
+
+func nodeCollectText(node *html.Node, text *strings.Builder) {
+	if node.Type == html.TextNode {
+		text.WriteString(node.Data)
+		return
+	}
+
+	for child := node.FirstChild; child != nil; child = child.NextSibling {
+		nodeCollectText(child, text)
+	}
 }

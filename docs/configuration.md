@@ -1069,13 +1069,11 @@ Example:
 | limit | integer | no | 15 |
 | collapse-after | integer | no | 5 |
 | comments-url-template | string | no | https://www.reddit.com/{POST-PATH} |
-| request-url-template | string | no |  |
 | proxy | string or multiple parameters | no |  |
 | sort-by | string | no | hot |
 | top-period | string | no | day |
 | search | string | no | |
 | extra-sort-by | string | no | |
-| app-auth | object | no | |
 
 ##### `subreddit`
 The subreddit for which to fetch the posts from.
@@ -1132,18 +1130,6 @@ r/selfhosted/comments/bsp01i/welcome_to_rselfhosted_please_read_this_first/
 
 `{SUBREDDIT}` - the subreddit name
 
-##### `request-url-template`
-A custom request URL that will be used to fetch the data. This is useful when you're hosting Glance on a VPS where Reddit is blocking the requests and you want to route them through a proxy that accepts the URL as either a part of the path or a query parameter.
-
-Placeholders:
-
-`{REQUEST-URL}` - will be templated and replaced with the expanded request URL (i.e. https://www.reddit.com/r/selfhosted/hot.json). Example:
-
-```
-https://proxy/{REQUEST-URL}
-https://your.proxy/?url={REQUEST-URL}
-```
-
 ##### `proxy`
 A custom HTTP/HTTPS proxy URL that will be used to fetch the data. This is useful when you're hosting Glance on a VPS where Reddit is blocking the requests and you want to bypass the restriction by routing the requests through a proxy. Example:
 
@@ -1156,7 +1142,7 @@ Alternatively, you can specify the proxy URL as well as additional options by us
 
 ```yaml
 proxy:
-  url: http://proxy.com:8080
+  url: https://user:pass@proxy.com:443
   allow-insecure: true
   timeout: 10s
 ```
@@ -1184,19 +1170,6 @@ Keywords to search for. Searching within specific fields is also possible, **tho
 Can be used to specify an additional sort which will be applied on top of the already sorted posts. By default does not apply any extra sorting and the only available option is `engagement`.
 
 The `engagement` sort tries to place the posts with the most points and comments on top, also prioritizing recent over old posts.
-
-##### `app-auth`
-```yaml
-widgets:
-  - type: reddit
-    subreddit: technology
-    app-auth:
-      name: ${REDDIT_APP_NAME}
-      id: ${REDDIT_APP_CLIENT_ID}
-      secret: ${REDDIT_APP_SECRET}
-```
-
-To register an app on Reddit, go to [this page](https://ssl.reddit.com/prefs/apps/).
 
 ### Search Widget
 Display a search bar that can be used to search for specific terms on various search engines.

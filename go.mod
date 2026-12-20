@@ -3,6 +3,7 @@ module github.com/glanceapp/glance
 go 1.27.5
 
 require (
+	github.com/andybalholm/cascadia v1.3.5
 	github.com/fsnotify/fsnotify v1.10.1
 	github.com/mmcdole/gofeed v1.4.2
 	github.com/refraction-networking/utls v1.8.2
