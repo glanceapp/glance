@@ -21,12 +21,8 @@ func (c *redditRecordingClient) Do(request *http.Request) (*http.Response, error
 	return c.handlers[index](request), nil
 }
 
-func redditResponse(status int, body, token string) *http.Response {
-	header := http.Header{}
-	if token != "" {
-		header.Set("Set-Cookie", (&http.Cookie{Name: "token_v2", Value: token}).String())
-	}
-	return &http.Response{StatusCode: status, Header: header, Body: io.NopCloser(strings.NewReader(body))}
+func redditResponse(status int, body string) *http.Response {
+	return &http.Response{StatusCode: status, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(body))}
 }
 
 type redditTransport struct{ client *redditRecordingClient }
@@ -37,18 +33,14 @@ func (t redditTransport) RoundTrip(request *http.Request) (*http.Response, error
 
 func TestRedditGuestTokenUsesConfiguredProxy(t *testing.T) {
 	proxy := &redditRecordingClient{handlers: []func(*http.Request) *http.Response{
-		func(*http.Request) *http.Response {
-			return redditResponse(200, `<script>await(async e => e + e)("x")</script>`+
-				`<input name="jsc_token" value="token">`, "")
-		},
-		func(*http.Request) *http.Response { return redditResponse(200, "", "guest-token") },
+		func(*http.Request) *http.Response { return redditResponse(200, `{"access_token":"guest-token"}`) },
 		func(*http.Request) *http.Response {
 			return redditResponse(200, `{"data":{"children":[{"data":{"id":"1","title":"post",`+
-				`"permalink":"/r/selfhosted/1","created":1700000000,"num_comments":3,"ups":7}}]}}`, "")
+				`"permalink":"/r/selfhosted/1","created":1700000000,"num_comments":3,"ups":7}}]}}`)
 		},
 	}}
 	direct := &redditRecordingClient{handlers: []func(*http.Request) *http.Response{
-		func(*http.Request) *http.Response { return redditResponse(403, "blocked", "") },
+		func(*http.Request) *http.Response { return redditResponse(403, "blocked") },
 	}}
 
 	originalClient := redditHTTPClient
@@ -67,7 +59,7 @@ func TestRedditGuestTokenUsesConfiguredProxy(t *testing.T) {
 	if len(direct.requests) != 0 {
 		t.Errorf("guest token requests bypassed the proxy: %v", direct.requests)
 	}
-	if len(proxy.requests) != 3 {
-		t.Errorf("proxy saw %d requests, want 3: %v", len(proxy.requests), proxy.requests)
+	if len(proxy.requests) != 2 {
+		t.Errorf("proxy saw %d requests, want 2: %v", len(proxy.requests), proxy.requests)
 	}
 }

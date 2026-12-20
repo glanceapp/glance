@@ -10,7 +10,6 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -178,10 +177,11 @@ func (widget *redditWidget) fetchSubredditPosts() (forumPostList, error) {
 	app := &widget.AppAuth
 
 	if !app.enabled {
-		// www.reddit.com no longer serves the .json endpoints to signed-out clients, but the guest
-		// token handed out by its challenge flow works on oauth.reddit.com, which returns the same listings
+		// www.reddit.com no longer serves the .json endpoints to signed-out clients, and oauth.reddit.com
+		// no longer accepts the website's guest token, but it still accepts the anonymous token that the
+		// official app gets for signed-out users, as long as the requests carry the app's user agent
 		headers = http.Header{
-			"User-Agent": []string{getBrowserUserAgentHeader()},
+			"User-Agent": []string{redditGuestUserAgent},
 		}
 	} else {
 		if app.accessToken == "" || time.Now().Add(time.Minute).After(app.tokenExpiresAt) {
@@ -233,7 +233,7 @@ func (widget *redditWidget) fetchSubredditPosts() (forumPostList, error) {
 		token, err := getRedditGuestToken(tokenClient)
 		if err != nil {
 			fmt.Printf("Error fetching reddit guest token: %v\n", err)
-			return nil, errors.New("could not solve reddit challenge")
+			return nil, errors.New("could not get reddit guest token")
 		}
 		request.Header.Set("Authorization", "Bearer "+token)
 	}
@@ -363,15 +363,18 @@ var redditHTTPClient = &http.Client{Transport: &http2.Transport{
 	},
 }}
 
-var (
-	redditChallengePattern = regexp.MustCompile(`await\(async \w+\s*=>\s*\w+\s*\+\s*\w+\)\("([^"]+)"\)`)
-	redditTokenPattern     = regexp.MustCompile(`name="jsc_token"\s+value="([^"]+)"`)
+const (
+	// The public OAuth client ID of Reddit's Android app, which is what the app
+	// uses to get an anonymous token for users who aren't signed in
+	redditGuestClientID = "ohXpoqrZYub1kg"
+	// Requests made with the guest token get blocked unless they have the app's user agent
+	redditGuestUserAgent = "Reddit/Version 2026.42.0/Build 2642021/Android 14"
 )
 
 // Allows all widget instances that share a client to share a single guest token, since we don't
 // want to draw too much attention by making a lot of requests to the flow that allows us to obtain
 // the token required to access the API endpoints. The cache is keyed by client because a widget
-// with a proxy has to solve the challenge from the same address the listing request uses.
+// with a proxy has to get the token from the same address the listing request uses.
 var getRedditGuestToken = func() func(client requestDoer) (string, error) {
 	type tokenCache struct {
 		lastUpdate time.Time
@@ -417,70 +420,28 @@ var getRedditGuestToken = func() func(client requestDoer) (string, error) {
 }()
 
 func fetchRedditGuestToken(client requestDoer) (string, error) {
-	request, err := http.NewRequest("GET", "https://www.reddit.com/", nil)
+	body := strings.NewReader(`{"scopes":["*","email","pii","adsread","adsedit"]}`)
+	request, err := http.NewRequest("POST", "https://www.reddit.com/auth/v2/oauth/access-token/loid", body)
 	if err != nil {
 		return "", err
 	}
 
-	setBrowserUserAgentHeader(request)
+	request.SetBasicAuth(redditGuestClientID, "")
+	request.Header.Set("Content-Type", "application/json; charset=UTF-8")
+	request.Header.Set("User-Agent", redditGuestUserAgent)
 
-	response, err := client.Do(request)
-	if err != nil {
-		return "", err
-	}
-	defer response.Body.Close()
-
-	if response.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("unexpected status code %d when requesting challenge page", response.StatusCode)
+	type tokenResponse struct {
+		AccessToken string `json:"access_token"`
 	}
 
-	challengeBody, err := readAllLimited(response.Body, defaultMaxResponseBodyLength)
+	response, err := decodeJsonFromRequest[tokenResponse](client, request)
 	if err != nil {
 		return "", err
 	}
 
-	challengeMatches := redditChallengePattern.FindSubmatch(challengeBody)
-	tokenMatches := redditTokenPattern.FindSubmatch(challengeBody)
-
-	if challengeMatches == nil {
-		return "", fmt.Errorf("no JS challenge found")
+	if response.AccessToken == "" {
+		return "", errors.New("no access token in response")
 	}
 
-	if tokenMatches == nil {
-		return "", fmt.Errorf("no token found in challenge page")
-	}
-
-	challengeStr := string(challengeMatches[1])
-	token := string(tokenMatches[1])
-	solution := challengeStr + challengeStr // the JS does: e + e
-
-	params := url.Values{
-		"solution":     {solution},
-		"js_challenge": {"1"},
-		"jsc_token":    {token},
-	}
-	request, err = http.NewRequest("GET", "https://www.reddit.com/?"+params.Encode(), nil)
-	if err != nil {
-		return "", err
-	}
-
-	setBrowserUserAgentHeader(request)
-
-	response, err = client.Do(request)
-	if err != nil {
-		return "", err
-	}
-	defer response.Body.Close()
-
-	if response.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("unexpected status code %d when submitting challenge solution", response.StatusCode)
-	}
-
-	for _, cookie := range response.Cookies() {
-		if cookie.Name == "token_v2" {
-			return cookie.Value, nil
-		}
-	}
-
-	return "", fmt.Errorf("no token_v2 cookie found")
+	return response.AccessToken, nil
 }
