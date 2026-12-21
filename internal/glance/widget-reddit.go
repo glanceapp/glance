@@ -230,6 +230,10 @@ func (widget *redditWidget) extractPostsFromSubredditHTML(content []byte) (forum
 		}
 
 		title := nodeAttribute(node, "post-title")
+		if title == "" {
+			continue
+		}
+
 		comments := tryParseInt(nodeAttribute(node, "comment-count"))
 		score := tryParseInt(nodeAttribute(node, "score"))
 		timePosted, _ := time.Parse("2006-01-02T15:04:05.000000-0700", nodeAttribute(node, "created-timestamp"))
