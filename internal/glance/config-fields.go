@@ -185,9 +185,6 @@ func (i *customIconField) UnmarshalYAML(node *yaml.Node) error {
 	return nil
 }
 
-type proxyOptions struct {
-}
-
 type proxyOptionsField struct {
 	URL           string        `yaml:"url"`
 	AllowInsecure bool          `yaml:"allow-insecure"`
