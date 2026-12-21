@@ -244,6 +244,23 @@ func (a *application) handleAuthenticationAttempt(w http.ResponseWriter, r *http
 	delete(a.failedAuthAttempts, ip)
 	a.authAttemptsMu.Unlock()
 
+	redirectCookie, err := r.Cookie("redirect")
+	if err == nil && redirectCookie.Value != "" {
+		w.Header().Set("X-Location", redirectCookie.Value)
+	} else {
+		w.Header().Set("X-Location", a.Config.Server.BaseURL+"/")
+	}
+
+	if err != http.ErrNoCookie {
+		http.SetCookie(w, &http.Cookie{
+			Name:     "redirect",
+			Value:    "",
+			Path:     "/",
+			HttpOnly: true,
+			MaxAge:   -1,
+		})
+	}
+
 	w.WriteHeader(http.StatusOK)
 }
 
@@ -293,6 +310,12 @@ func (a *application) handleUnauthorizedResponse(w http.ResponseWriter, r *http.
 
 	switch fallback {
 	case redirectToLogin:
+		http.SetCookie(w, &http.Cookie{
+			Name:     "redirect",
+			Value:    r.URL.RequestURI(),
+			Path:     "/",
+			HttpOnly: true,
+		})
 		http.Redirect(w, r, a.Config.Server.BaseURL+"/login", http.StatusSeeOther)
 	case showUnauthorizedJSON:
 		w.WriteHeader(http.StatusUnauthorized)

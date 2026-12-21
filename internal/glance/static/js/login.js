@@ -106,7 +106,8 @@ async function handleLoginAttempt() {
 
     state.isLoading = false;
     if (response.status === 200) {
-        setTimeout(() => { window.location.href = pageData.baseURL + "/"; }, 300);
+        const location = response.headers.get("X-Location") || pageData.baseURL + "/"
+        setTimeout(() => { window.location.href = location; }, 300);
 
         container.animate({
             keyframes: [{ offset: 1, transform: "scale(0.95)", opacity: 0 }],
