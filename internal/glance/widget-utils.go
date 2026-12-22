@@ -42,6 +42,12 @@ var defaultInsecureHTTPClient = &http.Client{
 	},
 }
 
+// These clients have no timeout of their own, use them only for requests that have
+// a context with a deadline. The timeout of the clients above would otherwise take
+// effect first when the user has configured a longer one.
+var noTimeoutHTTPClient = &http.Client{Transport: defaultHTTPClient.Transport}
+var noTimeoutInsecureHTTPClient = &http.Client{Transport: defaultInsecureHTTPClient.Transport}
+
 type requestDoer interface {
 	Do(*http.Request) (*http.Response, error)
 }
