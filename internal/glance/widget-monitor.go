@@ -3,6 +3,7 @@ package glance
 import (
 	"context"
 	"errors"
+	"fmt"
 	"html/template"
 	"net/http"
 	"slices"
@@ -36,6 +37,14 @@ type monitorWidget struct {
 
 func (widget *monitorWidget) initialize() error {
 	widget.withTitle("Monitor").withCacheDuration(5 * time.Minute)
+
+	for i := range widget.Sites {
+		request := widget.Sites[i].SiteStatusRequest
+		// The embedded pointer stays nil when none of its properties are set
+		if request == nil || (request.DefaultURL == "" && request.CheckURL == "") {
+			return fmt.Errorf("site %d: URL is required", i+1)
+		}
+	}
 
 	return nil
 }
