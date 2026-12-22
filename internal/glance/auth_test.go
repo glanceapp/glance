@@ -3,6 +3,8 @@ package glance
 import (
 	"bytes"
 	"encoding/base64"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 )
@@ -81,5 +83,44 @@ func TestAuthTokenGenerationAndVerification(t *testing.T) {
 		if err == nil {
 			t.Fatalf("Expected token verification to fail for tampered token at index %d", i)
 		}
+	}
+}
+
+func TestUnauthorizedPageRequestRedirectsToLogin(t *testing.T) {
+	tests := []struct {
+		name     string
+		baseURL  string
+		page     string
+		location string
+	}{
+		{"first page", "", "", "/login"},
+		{"other page", "", "media", "/login?page=media"},
+		{"first page with base URL", "/glance", "", "/glance/login"},
+		{"other page with base URL", "/glance", "media", "/glance/login?page=media"},
+		{"slug with reserved characters", "", "a&b=c", "/login?page=a%26b%3Dc"},
+		{"slug that looks like a URL", "", "//example.com", "/login?page=%2F%2Fexample.com"},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			app := &application{RequiresAuth: true}
+			app.Config.Server.BaseURL = test.baseURL
+
+			r := httptest.NewRequest(http.MethodGet, "/", nil)
+			r.SetPathValue("page", test.page)
+			w := httptest.NewRecorder()
+
+			if !app.handleUnauthorizedResponse(w, r, redirectToLogin) {
+				t.Fatal("Request without a session was not treated as unauthorized")
+			}
+
+			if w.Code != http.StatusSeeOther {
+				t.Errorf("Expected status %d, got %d", http.StatusSeeOther, w.Code)
+			}
+
+			if location := w.Header().Get("Location"); location != test.location {
+				t.Errorf("Expected redirect to %q, got %q", test.location, location)
+			}
+		})
 	}
 }
