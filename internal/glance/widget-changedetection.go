@@ -38,6 +38,8 @@ func (widget *changeDetectionWidget) initialize() error {
 		widget.InstanceURL = "https://www.changedetection.io"
 	}
 
+	widget.InstanceURL = strings.TrimRight(widget.InstanceURL, "/")
+
 	return nil
 }
 
