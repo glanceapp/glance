@@ -108,7 +108,7 @@ func fetchRemoteServerInfo(infoReq *serverStatsRequest) (*sysinfo.SystemInfo, er
 		request.Header.Set("Authorization", "Bearer "+infoReq.Token)
 	}
 
-	info, err := decodeJsonFromRequest[*sysinfo.SystemInfo](defaultHTTPClient, request)
+	info, err := decodeJsonFromRequest[*sysinfo.SystemInfo](noTimeoutHTTPClient, request)
 	if err != nil {
 		return nil, err
 	}

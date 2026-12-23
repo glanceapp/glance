@@ -159,9 +159,9 @@ func fetchSiteStatusTask(statusRequest *SiteStatusRequest) (siteStatus, error) {
 	var response *http.Response
 
 	if !statusRequest.AllowInsecure {
-		response, err = defaultHTTPClient.Do(request)
+		response, err = noTimeoutHTTPClient.Do(request)
 	} else {
-		response, err = defaultInsecureHTTPClient.Do(request)
+		response, err = noTimeoutInsecureHTTPClient.Do(request)
 	}
 
 	status := siteStatus{ResponseTime: time.Since(requestSentAt)}
