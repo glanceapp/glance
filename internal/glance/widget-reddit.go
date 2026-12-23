@@ -66,6 +66,10 @@ func (widget *redditWidget) initialize() error {
 		return errors.New("subreddit is required")
 	}
 
+	if widget.RequestURLTemplate != "" {
+		return errors.New("request-url-template is no longer supported and has been removed, configure a proxy instead")
+	}
+
 	if widget.Limit <= 0 {
 		widget.Limit = 15
 	}
