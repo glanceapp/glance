@@ -728,6 +728,8 @@ func customAPIFuncFormatTime(layout string, t time.Time) string {
 		layout = time.DateTime
 	case "dateonly":
 		layout = time.DateOnly
+	case "timeonly":
+		layout = time.TimeOnly
 	}
 
 	return t.Format(layout)
@@ -750,6 +752,8 @@ func customAPIFuncParseTimeInLocation(layout, value string, loc *time.Location) 
 		layout = time.DateTime
 	case "dateonly":
 		layout = time.DateOnly
+	case "timeonly":
+		layout = time.TimeOnly
 	}
 
 	parsed, err := time.ParseInLocation(layout, value, loc)
