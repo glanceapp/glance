@@ -15,14 +15,20 @@ type SearchBang struct {
 }
 
 type searchWidget struct {
-	widgetBase   `yaml:",inline"`
-	cachedHTML   template.HTML `yaml:"-"`
-	SearchEngine string        `yaml:"search-engine"`
-	Bangs        []SearchBang  `yaml:"bangs"`
-	NewTab       bool          `yaml:"new-tab"`
-	Target       string        `yaml:"target"`
-	Autofocus    bool          `yaml:"autofocus"`
-	Placeholder  string        `yaml:"placeholder"`
+	widgetBase    `yaml:",inline"`
+	cachedHTML    template.HTML `yaml:"-"`
+	SearchEngine  string        `yaml:"search-engine"`
+	Bangs         []SearchBang  `yaml:"bangs"`
+	NewTab        bool          `yaml:"new-tab"`
+	ClearOnSearch *bool         `yaml:"clear-on-search"`
+	Target        string        `yaml:"target"`
+	Autofocus     bool          `yaml:"autofocus"`
+	Placeholder   string        `yaml:"placeholder"`
+}
+
+// ClearOnSearchEnabled reports whether the search input is cleared after a search.
+func (widget *searchWidget) ClearOnSearchEnabled() bool {
+	return widget.ClearOnSearch == nil || *widget.ClearOnSearch
 }
 
 func convertSearchUrl(url string) string {
@@ -37,9 +43,9 @@ var searchEngines = map[string]string{
 	"bing":       "https://www.bing.com/search?q={QUERY}",
 	"brave":      "https://search.brave.com/search?q={QUERY}",
 	"perplexity": "https://www.perplexity.ai/search?q={QUERY}",
-	"kagi": "https://kagi.com/search?q={QUERY}",
-	"startpage": "https://www.startpage.com/search?q={QUERY}",
-	"brave": "https://search.brave.com/search?q={QUERY}",
+	"kagi":       "https://kagi.com/search?q={QUERY}",
+	"startpage":  "https://www.startpage.com/search?q={QUERY}",
+	"brave":      "https://search.brave.com/search?q={QUERY}",
 }
 
 func (widget *searchWidget) initialize() error {
