@@ -103,44 +103,62 @@ function Item(unserialize = {}, onUpdate, onDelete, onEscape, onDragStart) {
 
 function Todo(id) {
     let items, input, inputArea, inputContainer, lastAddedItem;
-    let queuedForRemoval = 0;
+    const queuedForRemoval = new Set();
+    let hasPendingChanges = false;
     let reorderable;
     let isDragging = false;
-
-    const onDragEnd = () => isDragging = false;
-    const onDragStart = (event, element) => {
-        isDragging = true;
-        reorderable.component.onDragStart(event, element);
-    };
 
     const saveItems = () => {
         if (isDragging) return;
 
-        saveToLocalStorage(
-            id, items.children.map(item => item.component.serialize())
-        );
+        // Items being deleted stay in the DOM until their exit animation finishes.
+        const remaining = Array.from(items.children).filter(item => !queuedForRemoval.has(item));
+        saveToLocalStorage(id, remaining.map(item => item.component.serialize()));
+        hasPendingChanges = false;
+    };
+
+    const savePendingChanges = () => {
+        if (hasPendingChanges) saveItems();
+    };
+
+    const onDragEnd = () => isDragging = false;
+    const onDragStart = (event, element) => {
+        // Save before the dragged item is replaced by a placeholder.
+        savePendingChanges();
+        isDragging = true;
+        reorderable.component.onDragStart(event, element);
     };
 
     const onItemRepositioned = () => saveItems();
-    const debouncedOnItemUpdate = throttledDebounce(saveItems, 10, 1000);
+    const debouncedSave = throttledDebounce(savePendingChanges, 10, 1000);
+    const onItemUpdate = () => {
+        hasPendingChanges = true;
+        debouncedSave();
+    };
+
+    window.addEventListener("pagehide", savePendingChanges);
+    document.addEventListener("visibilitychange", () => {
+        if (document.hidden) savePendingChanges();
+    });
 
     const onItemDelete = (item) => {
         if (lastAddedItem === item) lastAddedItem = null;
         const height = item.clientHeight;
-        queuedForRemoval++;
+        queuedForRemoval.add(item);
+        hasPendingChanges = true;
         item.animate(itemAnim(height, false), () => {
             item.remove();
-            queuedForRemoval--;
-            saveItems();
+            queuedForRemoval.delete(item);
+            savePendingChanges();
         });
 
-        if (items.children.length - queuedForRemoval === 0)
+        if (items.children.length === queuedForRemoval.size)
             inputContainer.animate(inputMarginAnim(false));
     };
 
     const newItem = (data) => Item(
         data,
-        debouncedOnItemUpdate,
+        onItemUpdate,
         onItemDelete,
         () => inputArea.focus(),
         onDragStart
@@ -353,15 +371,9 @@ export function verticallyReorderable(itemsContainer, onItemRepositioned, onDrag
         const element = item.element;
         element.styles({ pointerEvents: "none" });
         const animate = animateReposition(element, () => {
-            item.element = null;
             element
                 .clearClasses(classToAddToDraggedItem)
                 .clearStyles("pointer-events");
-
-            if (typeof onDragEnd === "function") onDragEnd(element);
-
-            if (item.initialIndex != decoy.currentIndex && typeof onItemRepositioned === "function")
-                onItemRepositioned(element, item.initialIndex, decoy.currentIndex);
         });
 
         decoy.element.swapWith(element);
@@ -372,6 +384,12 @@ export function verticallyReorderable(itemsContainer, onItemRepositioned, onDrag
         decoy.element.remove();
 
         animate();
+
+        // The new order is final now, even if the page closes during the animation.
+        if (typeof onDragEnd === "function") onDragEnd(element);
+
+        if (item.initialIndex != decoy.currentIndex && typeof onItemRepositioned === "function")
+            onItemRepositioned(element, item.initialIndex, decoy.currentIndex);
     }
 
     const preventDefault = (event) => {
