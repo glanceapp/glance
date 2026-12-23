@@ -26,9 +26,13 @@ type extensionWidget struct {
 	AllowHtml           bool                 `yaml:"allow-potentially-dangerous-html"`
 	Extension           extension            `yaml:"-"`
 	cachedHTML          template.HTML        `yaml:"-"`
+	hasCustomTitle      bool                 `yaml:"-"`
+	hasCustomTitleURL   bool                 `yaml:"-"`
 }
 
 func (widget *extensionWidget) initialize() error {
+	widget.hasCustomTitle = widget.Title != ""
+	widget.hasCustomTitleURL = widget.TitleURL != ""
 	widget.withTitle(extensionWidgetDefaultTitle).withCacheDuration(time.Minute * 30)
 
 	if widget.URL == "" {
@@ -55,12 +59,14 @@ func (widget *extensionWidget) update(ctx context.Context) {
 
 	widget.Extension = extension
 
-	if widget.Title == extensionWidgetDefaultTitle && extension.Title != "" {
-		widget.Title = extension.Title
-	}
+	if err == nil {
+		if !widget.hasCustomTitle {
+			widget.Title = extension.Title
+		}
 
-	if widget.TitleURL == "" && extension.TitleURL != "" {
-		widget.TitleURL = extension.TitleURL
+		if !widget.hasCustomTitleURL {
+			widget.TitleURL = extension.TitleURL
+		}
 	}
 
 	widget.cachedHTML = widget.renderTemplate(widget, extensionWidgetTemplate)
