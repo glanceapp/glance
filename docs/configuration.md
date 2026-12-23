@@ -2022,7 +2022,7 @@ basic-auth:
 ```
 
 ### Releases
-Display a list of latest releases for specific repositories on Github, GitLab, Codeberg or Docker Hub.
+Display a list of latest releases for specific repositories on GitHub, GitLab, Codeberg or Docker Hub.
 
 Example:
 
