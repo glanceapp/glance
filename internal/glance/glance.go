@@ -162,6 +162,13 @@ func newApplication(c *config) (*application, error) {
 			return nil, fmt.Errorf("page slug \"%s\" is reserved", page.Slug)
 		}
 
+		if existing, taken := app.slugToPage[page.Slug]; taken && existing != page {
+			baseSlug := page.Slug
+			for i := 2; app.slugToPage[page.Slug] != nil; i++ {
+				page.Slug = fmt.Sprintf("%s-%d", baseSlug, i)
+			}
+		}
+
 		app.slugToPage[page.Slug] = page
 
 		if page.Width == "default" {
