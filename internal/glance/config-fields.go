@@ -210,7 +210,7 @@ func (p *proxyOptionsField) UnmarshalYAML(node *yaml.Node) error {
 		p.URL = proxyURL
 	}
 
-	_, err := url.Parse(proxyURL)
+	_, err := url.Parse(p.URL)
 	if err != nil {
 		return fmt.Errorf("parsing proxy URL: %v", err)
 	}
@@ -220,7 +220,6 @@ func (p *proxyOptionsField) UnmarshalYAML(node *yaml.Node) error {
 		timeout = time.Duration(p.Timeout)
 	}
 
-	p.URL = proxyURL
 	p.Timeout = durationField(timeout)
 
 	return nil
