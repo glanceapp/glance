@@ -60,7 +60,8 @@ func (widget *monitorWidget) update(ctx context.Context) {
 		status := &statuses[i]
 		site.Status = status
 
-		if status.Error != nil && site.ErrorURL != "" {
+		isFailing := !slices.Contains(site.AltStatusCodes, status.Code) && (status.Code >= 400 || status.Error != nil)
+		if isFailing && site.ErrorURL != "" {
 			site.URL = site.ErrorURL
 		} else {
 			site.URL = site.DefaultURL
