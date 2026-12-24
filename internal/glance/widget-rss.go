@@ -1,6 +1,7 @@
 package glance
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"html"
@@ -340,29 +341,29 @@ func (widget *rssWidget) fetchItemsFromFeedTask(request rssFeedRequest) ([]rssFe
 		} else if url := findThumbnailInItemExtensions(item); url != "" {
 			rssItem.ImageURL = url
 		} else if feed.Image != nil {
-			if len(feed.Image.URL) > 0 && feed.Image.URL[0] == '/' {
-				rssItem.ImageURL = strings.TrimRight(feed.Link, "/") + feed.Image.URL
-			} else {
-				rssItem.ImageURL = feed.Image.URL
-			}
+			rssItem.ImageURL = feed.Image.URL
 		}
 
 		// For some reason gofeed sometimes converts absolute URLs to relative ones, so we need to fix
 		// that here and provide the user with an option to override the prefix in case we get it wrong
 		if strings.HasPrefix(rssItem.ImageURL, "/") {
-			prefix := strings.TrimPrefix(feed.Link, "/")
-			if request.ThumbnailLinkPrefix != "" {
-				prefix = strings.TrimPrefix(request.ThumbnailLinkPrefix, "/")
-			} else if prefix == "" {
-				parsed, err := url.Parse(request.URL)
+			isProtocolRelative := strings.HasPrefix(rssItem.ImageURL, "//")
+
+			if request.ThumbnailLinkPrefix != "" && !isProtocolRelative {
+				prefix := strings.TrimPrefix(request.ThumbnailLinkPrefix, "/")
+				rssItem.ImageURL = strings.TrimRight(prefix, "/") + rssItem.ImageURL
+			} else {
+				base, err := req.URL.Parse(cmp.Or(request.ThumbnailLinkPrefix, feed.Link))
 				if err != nil {
-					prefix = request.URL
+					base = req.URL
+				}
+
+				if isProtocolRelative {
+					rssItem.ImageURL = base.Scheme + ":" + rssItem.ImageURL
 				} else {
-					prefix = parsed.Scheme + "://" + parsed.Host
+					rssItem.ImageURL = base.Scheme + "://" + base.Host + rssItem.ImageURL
 				}
 			}
-
-			rssItem.ImageURL = strings.TrimRight(prefix, "/") + rssItem.ImageURL
 		}
 
 		if item.PublishedParsed != nil {
