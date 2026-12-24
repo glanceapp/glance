@@ -61,10 +61,6 @@ func (widget *monitorWidget) update(ctx context.Context) {
 		site.Status = status
 
 		isFailing := !slices.Contains(site.AltStatusCodes, status.Code) && (status.Code >= 400 || status.Error != nil)
-		if isFailing {
-			widget.HasFailing = true
-		}
-
 		if isFailing && site.ErrorURL != "" {
 			site.URL = site.ErrorURL
 		} else {
@@ -73,6 +69,9 @@ func (widget *monitorWidget) update(ctx context.Context) {
 
 		site.StatusText = statusCodeToText(status.Code, site.AltStatusCodes)
 		site.StatusStyle = statusCodeToStyle(status.Code, site.AltStatusCodes)
+		if site.StatusStyle == "error" {
+			widget.HasFailing = true
+		}
 	}
 }
 
