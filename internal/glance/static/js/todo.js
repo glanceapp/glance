@@ -119,7 +119,30 @@ function Todo(id) {
         saveToLocalStorage(
             id, items.children.map(item => item.component.serialize())
         );
+
+        // Lists with the same ID on this page don't get a storage event
+        window.dispatchEvent(new CustomEvent("todo-saved", { detail: { id, source: items } }));
     };
+
+    const reloadItems = () => {
+        if (isDragging || queuedForRemoval > 0) return;
+        if (document.hasFocus() && items.contains(document.activeElement)) return;
+
+        const hadItems = items.children.length > 0;
+        lastAddedItem = null;
+        items.replaceChildren(...loadFromLocalStorage(id).map(data => newItem(data)));
+
+        const hasItems = items.children.length > 0;
+        if (hadItems !== hasItems) inputContainer.animate(inputMarginAnim(hasItems));
+    };
+
+    window.addEventListener("storage", (e) => {
+        if (e.key === `todo-${id}`) reloadItems();
+    });
+
+    window.addEventListener("todo-saved", (e) => {
+        if (e.detail.id === id && e.detail.source !== items) reloadItems();
+    });
 
     const onItemRepositioned = () => saveItems();
     const debouncedOnItemUpdate = throttledDebounce(saveItems, 10, 1000);
