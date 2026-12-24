@@ -672,7 +672,7 @@ function setupTruncatedElementTitles() {
 async function changeTheme(key, onChanged) {
     const themeStyleElem = find("#theme-style");
 
-    const response = await fetch(`${pageData.baseURL}/api/set-theme/${key}`, {
+    const response = await fetch(`${pageData.baseURL}/api/set-theme/${encodeURIComponent(key)}`, {
         method: "POST",
     });
 
@@ -726,7 +726,6 @@ function initThemePicker() {
 
             isLoading = true;
             changeTheme(themeKey, function() {
-                isLoading = false;
                 pageData.theme = themeKey;
                 presetElems.forEach((e) => { e.classList.remove("current"); });
 
@@ -740,7 +739,7 @@ function initThemePicker() {
                     if (e.dataset.key != themeKey) return;
                     e.classList.add("current");
                 });
-            });
+            }).finally(() => { isLoading = false; });
         });
     })
 }
