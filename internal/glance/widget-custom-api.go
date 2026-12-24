@@ -780,10 +780,10 @@ func customAPIFuncParseTimeInLocation(layout, value string, loc *time.Location) 
 	case "unix":
 		asInt, err := strconv.ParseInt(value, 10, 64)
 		if err != nil {
-			return time.Unix(0, 0)
+			asInt = 0
 		}
 
-		return time.Unix(asInt, 0)
+		return time.Unix(asInt, 0).In(loc)
 	case "rfc3339":
 		layout = time.RFC3339
 	case "rfc3339nano":
