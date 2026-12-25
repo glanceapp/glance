@@ -82,6 +82,7 @@
 
 .summary::after {
     content: "◀" / "";
+    font-family: 'JetBrains Mono';
     font-size: 1.2em;
     position: absolute;
     top: 0;
@@ -245,6 +246,7 @@ details[open] .summary::after {
 .visited-indicator:not(.text-truncate)::after,
 .visited-indicator.text-truncate::before {
     content: '↗' / "";
+    font-family: 'JetBrains Mono';
     margin-left: 0.5em;
     display: inline-block;
     position: relative;
