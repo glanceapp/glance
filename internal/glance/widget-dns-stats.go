@@ -481,12 +481,14 @@ func fetchPiholeStats(
 		}
 	}()
 
+	type seriesDataPoint struct {
+		Timestamp int64 `json:"timestamp"`
+		Total     int   `json:"total"`
+		Blocked   int   `json:"blocked"`
+	}
+
 	type seriesResponseJson struct {
-		History []struct {
-			Timestamp int64 `json:"timestamp"`
-			Total     int   `json:"total"`
-			Blocked   int   `json:"blocked"`
-		} `json:"history"`
+		History []seriesDataPoint `json:"history"`
 	}
 
 	var seriesResponse seriesResponseJson
@@ -552,49 +554,45 @@ func fetchPiholeStats(
 	}
 
 	if includeGraph && seriesErr == nil {
-		if len(seriesResponse.History) != 145 {
-			slog.Error(
-				"Pihole v6 graph data has unexpected length",
-				"length", len(seriesResponse.History),
-				"expected", 145,
-			)
-			partialContent = true
-		} else {
-			// The API from v5 used to return 144 data points, but v6 returns 145.
-			// We only show data from the last 24 hours hours, Pihole returns data
-			// points in a 10 minute interval, 24*(60/10) = 144. Why is there an extra
-			// data point? I don't know, but we'll just ignore the first one since it's
-			// the oldest data point.
-			history := seriesResponse.History[1:]
+		const interval = 10
+		const dataPointsPerBar = dnsStatsHoursPerBar * (60 / interval)
+		const dataPoints = dnsStatsBars * dataPointsPerBar
 
-			const interval = 10
-			const dataPointsPerBar = dnsStatsHoursPerBar * (60 / interval)
+		// Pihole returns data points in a 10 minute interval. By default there are 145
+		// of them, one more than needed for the last 24 hours, so we ignore the oldest
+		// one. There are fewer when webserver.api.maxHistory is set to less than 24
+		// hours, in which case the missing older ones are left empty.
+		history := seriesResponse.History
+		if len(history) > dataPoints {
+			history = history[len(history)-dataPoints:]
+		} else if len(history) < dataPoints {
+			history = append(make([]seriesDataPoint, dataPoints-len(history)), history...)
+		}
 
-			maxQueriesInSeries := 0
+		maxQueriesInSeries := 0
 
-			for i := range dnsStatsBars {
-				queries := 0
-				blocked := 0
-				for j := range dataPointsPerBar {
-					index := i*dataPointsPerBar + j
-					queries += history[index].Total
-					blocked += history[index].Blocked
-				}
-				if queries > maxQueriesInSeries {
-					maxQueriesInSeries = queries
-				}
-				stats.Series[i] = dnsStatsSeries{
-					Queries: queries,
-					Blocked: blocked,
-				}
-				if queries > 0 {
-					stats.Series[i].PercentBlocked = int(float64(blocked) / float64(queries) * 100)
-				}
+		for i := range dnsStatsBars {
+			queries := 0
+			blocked := 0
+			for j := range dataPointsPerBar {
+				index := i*dataPointsPerBar + j
+				queries += history[index].Total
+				blocked += history[index].Blocked
 			}
-
-			for i := range dnsStatsBars {
-				stats.Series[i].PercentTotal = int(float64(stats.Series[i].Queries) / float64(maxQueriesInSeries) * 100)
+			if queries > maxQueriesInSeries {
+				maxQueriesInSeries = queries
 			}
+			stats.Series[i] = dnsStatsSeries{
+				Queries: queries,
+				Blocked: blocked,
+			}
+			if queries > 0 {
+				stats.Series[i].PercentBlocked = int(float64(blocked) / float64(queries) * 100)
+			}
+		}
+
+		for i := range dnsStatsBars {
+			stats.Series[i].PercentTotal = int(float64(stats.Series[i].Queries) / float64(maxQueriesInSeries) * 100)
 		}
 	}
 
