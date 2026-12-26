@@ -343,12 +343,35 @@ func configFilesWatcher(
 
 	updateWatchedFiles(nil, lastIncludes)
 
-	// needed for lastContents and lastIncludes because they get updated in multiple goroutines
+	// Files that were renamed or deleted, these are no longer watched even if there's now
+	// a new file in their place, which is how a lot of editors save changes
+	unwatchedFiles := make(map[string]struct{})
+
+	// needed for lastContents, lastIncludes and unwatchedFiles because they get updated in multiple goroutines
 	mu := sync.Mutex{}
+
+	rewatchReplacedFiles := func() {
+		mu.Lock()
+		defer mu.Unlock()
+
+		includes := maps.Clone(lastIncludes)
+		for filePath := range unwatchedFiles {
+			if _, err := os.Stat(filePath); err == nil {
+				includes[filePath] = struct{}{}
+				delete(unwatchedFiles, filePath)
+			}
+		}
+
+		updateWatchedFiles(lastIncludes, includes)
+		lastIncludes = includes
+	}
 
 	parseAndCompareBeforeCallback := func() {
 		currentContents, currentIncludes, err := parseYAMLIncludes(mainFilePath)
 		if err != nil {
+			// We don't know which files are still included, so keep watching all of them,
+			// otherwise fixing the error would not trigger a reload
+			rewatchReplacedFiles()
 			onErr(fmt.Errorf("parsing main file contents for comparison: %w", err))
 			return
 		}
@@ -363,6 +386,7 @@ func configFilesWatcher(
 			updateWatchedFiles(lastIncludes, currentIncludes)
 			lastIncludes = currentIncludes
 		}
+		clear(unwatchedFiles)
 
 		if !bytes.Equal(lastContents, currentContents) {
 			lastContents = currentContents
@@ -386,6 +410,7 @@ func configFilesWatcher(
 		defer mu.Unlock()
 		fileAbsPath, _ := filepath.Abs(filePath)
 		delete(lastIncludes, fileAbsPath)
+		unwatchedFiles[fileAbsPath] = struct{}{}
 	}
 
 	go func() {
