@@ -202,13 +202,15 @@ func fetchAdguardStats(instanceURL string, allowInsecure bool, username, passwor
 			continue
 		}
 
-		stats.TopBlockedDomains = append(stats.TopBlockedDomains, dnsStatsBlockedDomain{
+		blockedDomain := dnsStatsBlockedDomain{
 			Domain: firstDomain,
-		})
+		}
 
 		if stats.BlockedQueries > 0 {
-			stats.TopBlockedDomains[i].PercentBlocked = int(float64(domain[firstDomain]) / float64(responseJson.BlockedQueries) * 100)
+			blockedDomain.PercentBlocked = int(float64(domain[firstDomain]) / float64(responseJson.BlockedQueries) * 100)
 		}
+
+		stats.TopBlockedDomains = append(stats.TopBlockedDomains, blockedDomain)
 	}
 
 	if noGraph {
@@ -753,13 +755,15 @@ func fetchTechnitiumStats(instanceUrl string, allowInsecure bool, token string, 
 			continue
 		}
 
-		stats.TopBlockedDomains = append(stats.TopBlockedDomains, dnsStatsBlockedDomain{
+		blockedDomain := dnsStatsBlockedDomain{
 			Domain: firstDomain,
-		})
+		}
 
 		if stats.BlockedQueries > 0 {
-			stats.TopBlockedDomains[i].PercentBlocked = int(float64(domain.Count) / float64(responseJson.Response.Stats.BlockedQueries) * 100)
+			blockedDomain.PercentBlocked = int(float64(domain.Count) / float64(responseJson.Response.Stats.BlockedQueries) * 100)
 		}
+
+		stats.TopBlockedDomains = append(stats.TopBlockedDomains, blockedDomain)
 	}
 
 	if noGraph {
