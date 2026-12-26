@@ -46,7 +46,7 @@ func (widget *hackerNewsWidget) initialize() error {
 }
 
 func (widget *hackerNewsWidget) update(ctx context.Context) {
-	posts, err := fetchHackerNewsPosts(widget.SortBy, 40, widget.CommentsUrlTemplate)
+	posts, err := fetchHackerNewsPosts(widget.SortBy, max(40, widget.Limit), widget.CommentsUrlTemplate)
 	if !widget.canContinueUpdateAfterHandlingErr(err) {
 		return
 	}
