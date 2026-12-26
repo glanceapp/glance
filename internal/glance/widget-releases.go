@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -206,6 +207,7 @@ type githubReleaseResponseJson struct {
 	TagName     string `json:"tag_name"`
 	PublishedAt string `json:"published_at"`
 	HtmlUrl     string `json:"html_url"`
+	Draft       bool   `json:"draft"`
 	Reactions   struct {
 		Downvotes int `json:"-1"`
 	} `json:"reactions"`
@@ -241,11 +243,13 @@ func fetchLatestGithubRelease(request *releaseRequest) (*appRelease, error) {
 			return nil, err
 		}
 
-		if len(responses) == 0 {
+		// Tokens with push access to the repository also get its unpublished drafts
+		index := slices.IndexFunc(responses, func(r githubReleaseResponseJson) bool { return !r.Draft })
+		if index == -1 {
 			return nil, fmt.Errorf("no releases found for repository %s", request.Repository)
 		}
 
-		response = responses[0]
+		response = responses[index]
 	}
 
 	return &appRelease{
