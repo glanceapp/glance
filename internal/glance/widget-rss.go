@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/mmcdole/gofeed"
 	gofeedext "github.com/mmcdole/gofeed/extensions"
@@ -318,7 +319,7 @@ func (widget *rssWidget) fetchItemsFromFeedTask(request rssFeedRequest) ([]rssFe
 						break
 					}
 
-					if len(category) == 0 || len(category) > 30 {
+					if category == "" || utf8.RuneCountInString(category) > 30 {
 						continue
 					}
 
