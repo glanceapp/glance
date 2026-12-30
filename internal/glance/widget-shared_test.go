@@ -51,3 +51,35 @@ func TestCalculateEngagementTimeDepreciation(t *testing.T) {
 		t.Errorf("engagement not decreasing with age: fresh=%v recent=%v old=%v", fresh, recent, old)
 	}
 }
+
+// New posts and small communities often have no comments (or no points) at all,
+// in which case the posts must still be ordered by the value that is present.
+func TestSortByEngagementWithoutCommentsOrScores(t *testing.T) {
+	now := time.Now()
+
+	tests := map[string]forumPostList{
+		"no comments": {
+			{Title: "low", Score: 1, TimePosted: now},
+			{Title: "high", Score: 50, TimePosted: now},
+			{Title: "medium", Score: 10, TimePosted: now},
+		},
+		"no scores": {
+			{Title: "low", CommentCount: 1, TimePosted: now},
+			{Title: "high", CommentCount: 50, TimePosted: now},
+			{Title: "medium", CommentCount: 10, TimePosted: now},
+		},
+	}
+
+	for name, posts := range tests {
+		t.Run(name, func(t *testing.T) {
+			posts.calculateEngagement()
+			posts.sortByEngagement()
+
+			for i, title := range []string{"high", "medium", "low"} {
+				if posts[i].Title != title {
+					t.Errorf("post at position %d = %q (engagement %v), want %q", i, posts[i].Title, posts[i].Engagement, title)
+				}
+			}
+		})
+	}
+}
