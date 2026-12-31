@@ -276,6 +276,7 @@ Glance can also be installed through the following 3rd party channels:
 * [CoreHost](https://corehost.io/p/glance?utm_source=github&utm_medium=readme)
 * [Weeny Cloud](https://weeny.cloud/deploy/glance)
 * [NodeRings](https://noderings.com/deploy/glance)
+* [Figala](https://figala.dev/templates/glance)
 
 <hr>
 </details>
