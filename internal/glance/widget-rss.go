@@ -434,7 +434,6 @@ func sanitizeFeedDescription(description string) string {
 }
 
 func shortenFeedDescriptionLen(description string, maxLen int) string {
-	description, _ = limitStringLength(description, 1000)
 	description = sanitizeFeedDescription(description)
 	description, limited := limitStringLength(description, maxLen)
 
