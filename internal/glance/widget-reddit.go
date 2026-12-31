@@ -79,7 +79,7 @@ func (widget *redditWidget) initialize() error {
 	}
 
 	s := widget.SortBy
-	if s != "hot" && s != "new" && s != "top" && s != "rising" {
+	if s != "hot" && s != "new" && s != "top" && s != "rising" && s != "best" {
 		widget.SortBy = "hot"
 	}
 
@@ -185,7 +185,13 @@ func (widget *redditWidget) fetchSubredditHTML() ([]byte, error) {
 		params.Set("t", widget.TopPeriod)
 	}
 
-	postsURL := fmt.Sprintf("https://www.reddit.com/svc/shreddit/community-more-posts/%s/?%s", widget.SortBy, params.Encode())
+	var postsURL string
+	if widget.Subreddit == "popular" {
+		params.Set("sort", widget.SortBy)
+		postsURL = fmt.Sprintf("https://www.reddit.com/svc/shreddit/feeds/popular-feed/?%s", params.Encode())
+	} else {
+		postsURL = fmt.Sprintf("https://www.reddit.com/svc/shreddit/community-more-posts/%s/?%s", widget.SortBy, params.Encode())
+	}
 
 	request, err := http.NewRequest("GET", postsURL, nil)
 	if err != nil {
