@@ -237,6 +237,10 @@ func fetchWeatherForOpenMeteoPlace(place *openMeteoPlaceResponseJson, units stri
 		return nil, fmt.Errorf("%w: %v", errNoContent, err)
 	}
 
+	if len(responseJson.Daily.Sunrise) == 0 || len(responseJson.Daily.Sunset) == 0 {
+		return nil, fmt.Errorf("%w: missing sunrise or sunset", errNoContent)
+	}
+
 	now := time.Now().In(place.location)
 	bars := make([]weatherColumn, 0, 24)
 	currentBar := now.Hour() / 2
@@ -253,6 +257,9 @@ func fetchWeatherForOpenMeteoPlace(place *openMeteoPlaceResponseJson, units stri
 
 		t := responseJson.Hourly.Temperature
 		p := responseJson.Hourly.PrecipitationProbability
+		if len(p) < len(t) {
+			return nil, fmt.Errorf("%w: incomplete hourly precipitation data", errNoContent)
+		}
 
 		for i := 0; i < 24; i += 2 {
 			if i/2 == currentBar {
