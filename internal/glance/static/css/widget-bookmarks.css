@@ -8,6 +8,7 @@
 
 .bookmarks-link:not(.bookmarks-link-no-arrow)::after {
     content: '↗' / "";
+    font-family: 'JetBrains Mono';
     margin-left: 0.5em;
     display: inline-block;
     position: relative;
