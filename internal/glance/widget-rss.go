@@ -420,8 +420,11 @@ func sanitizeFeedDescription(description string) string {
 }
 
 func shortenFeedDescriptionLen(description string, maxLen int) string {
-	description, _ = limitStringLength(description, 1000)
+	// Strip the HTML before cutting the text to length. Cutting first can split
+	// a tag in half, and a tag without its closing ">" does not match the tag
+	// pattern, so the raw markup would be shown in the widget.
 	description = sanitizeFeedDescription(description)
+	description, _ = limitStringLength(description, 1000)
 	description, limited := limitStringLength(description, maxLen)
 
 	if limited {
