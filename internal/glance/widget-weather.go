@@ -240,12 +240,10 @@ func fetchWeatherForOpenMeteoPlace(place *openMeteoPlaceResponseJson, units stri
 	now := time.Now().In(place.location)
 	bars := make([]weatherColumn, 0, 24)
 	currentBar := now.Hour() / 2
-	sunriseBar := (time.Unix(int64(responseJson.Daily.Sunrise[0]), 0).In(place.location).Hour()) / 2
-	sunsetBar := (time.Unix(int64(responseJson.Daily.Sunset[0]), 0).In(place.location).Hour() - 1) / 2
-
-	if sunsetBar < 0 {
-		sunsetBar = 0
-	}
+	sunriseBar, sunsetBar := daylightColumns(
+		time.Unix(responseJson.Daily.Sunrise[0], 0).In(place.location),
+		time.Unix(responseJson.Daily.Sunset[0], 0).In(place.location),
+	)
 
 	if len(responseJson.Hourly.Temperature) == 24 {
 		temperatures := make([]int, 12)
@@ -292,6 +290,23 @@ func fetchWeatherForOpenMeteoPlace(place *openMeteoPlaceResponseJson, units stri
 		SunsetColumn:        sunsetBar,
 		Columns:             bars,
 	}, nil
+}
+
+// Returns the first and last of the 12 two-hour columns that have daylight. Near the
+// polar circles the sun can set after midnight, and on days when it doesn't rise at
+// all Open Meteo returns the same time for both.
+func daylightColumns(sunrise, sunset time.Time) (int, int) {
+	first := sunrise.Hour() / 2
+
+	if !sunset.After(sunrise) {
+		return first, -1
+	}
+
+	if sunset.Day() != sunrise.Day() {
+		return first, 11
+	}
+
+	return first, (sunset.Hour() - 1) / 2
 }
 
 var weatherCodeTable = map[int]string{
