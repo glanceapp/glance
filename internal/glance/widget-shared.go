@@ -56,8 +56,9 @@ func (p forumPostList) calculateEngagement() {
 	}
 
 	numberOfPosts := float64(len(p))
-	averageComments := float64(totalComments) / numberOfPosts
-	averageScore := float64(totalScore) / numberOfPosts
+	// The averages must not be 0, otherwise the engagement of every post would be NaN
+	averageComments := float64(max(totalComments, 1)) / numberOfPosts
+	averageScore := float64(max(totalScore, 1)) / numberOfPosts
 
 	for i := range p {
 		p[i].Engagement = (float64(p[i].CommentCount)/averageComments + float64(p[i].Score)/averageScore) / 2
