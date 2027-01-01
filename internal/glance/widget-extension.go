@@ -50,7 +50,13 @@ func (widget *extensionWidget) update(ctx context.Context) {
 		AllowHtml:           widget.AllowHtml,
 	})
 
-	widget.canContinueUpdateAfterHandlingErr(err)
+	if !widget.canContinueUpdateAfterHandlingErr(err) {
+		// Keep the previously fetched extension (if any) and re-render so
+		// the error badge shows next to the stale content instead of
+		// wiping it. On a first-load failure this renders the error state.
+		widget.cachedHTML = widget.renderTemplate(widget, extensionWidgetTemplate)
+		return
+	}
 
 	widget.Extension = extension
 
@@ -132,6 +138,11 @@ func fetchExtension(options extensionRequestOptions) (extension, error) {
 	}
 
 	defer response.Body.Close()
+
+	if response.StatusCode != http.StatusOK {
+		slog.Error("Failed fetching extension", "url", options.URL, "status", response.Status)
+		return extension{}, fmt.Errorf("%w: unexpected status: %s", errNoContent, response.Status)
+	}
 
 	body, err := readAllLimited(response.Body, defaultMaxResponseBodyLength)
 	if err != nil {
