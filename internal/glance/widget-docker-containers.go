@@ -310,6 +310,9 @@ func fetchDockerContainersFromSource(
 		requestBaseURL = "http://docker"
 		client = &http.Client{
 			Transport: &http.Transport{
+				// This client is only used for a single request, without this its connection
+				// would stay open forever since Docker doesn't close idle connections either
+				DisableKeepAlives: true,
 				DialContext: func(_ context.Context, _, _ string) (net.Conn, error) {
 					return net.Dial("unix", source)
 				},
