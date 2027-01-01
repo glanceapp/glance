@@ -354,8 +354,14 @@ func fetchPihole5Stats(instanceURL string, allowInsecure bool, token string, noG
 			})
 		}
 
+		// Sort by the counts since different counts can have the same truncated percentage
 		sort.Slice(domains, func(a, b int) bool {
-			return domains[a].PercentBlocked > domains[b].PercentBlocked
+			countA := responseJson.TopBlockedDomains[domains[a].Domain]
+			countB := responseJson.TopBlockedDomains[domains[b].Domain]
+			if countA != countB {
+				return countA > countB
+			}
+			return domains[a].Domain < domains[b].Domain
 		})
 
 		stats.TopBlockedDomains = domains[:min(len(domains), 5)]

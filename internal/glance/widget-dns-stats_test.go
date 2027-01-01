@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -47,5 +48,38 @@ func TestFetchAdguardStatsTimeUnits(t *testing.T) {
 				t.Errorf("graph data present = %v, want %v", hasGraph, tt.wantGraph)
 			}
 		})
+	}
+}
+
+func TestPihole5TopBlockedDomainsOrder(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{
+			"dns_queries_today": 50000,
+			"ads_blocked_today": 10000,
+			"top_ads": {
+				"a.example": 210, "b.example": 220, "c.example": 230, "d.example": 240, "e.example": 250,
+				"f.example": 260, "g.example": 270, "h.example": 280, "i.example": 290, "j.example": 290
+			}
+		}`))
+	}))
+	defer server.Close()
+
+	expected := []string{"i.example", "j.example", "h.example", "g.example", "f.example"}
+
+	// The domains come from a map, so check that the order doesn't change between updates
+	for range 20 {
+		stats, err := fetchPihole5Stats(server.URL, false, "token", true)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		domains := make([]string, 0, len(stats.TopBlockedDomains))
+		for _, domain := range stats.TopBlockedDomains {
+			domains = append(domains, domain.Domain)
+		}
+
+		if !slices.Equal(domains, expected) {
+			t.Fatalf("expected %v, got %v", expected, domains)
+		}
 	}
 }
