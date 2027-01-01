@@ -200,14 +200,15 @@ func (widget *redditWidget) fetchSubredditPosts() (forumPostList, error) {
 		query.Set("limit", strconv.Itoa(widget.Limit))
 	}
 
+	if widget.SortBy == "top" {
+		query.Set("t", widget.TopPeriod)
+	}
+
 	if widget.Search != "" {
 		query.Set("q", widget.Search+" subreddit:"+widget.Subreddit)
 		query.Set("sort", widget.SortBy)
 		requestURL = fmt.Sprintf("%s/search.json?%s", baseURL, query.Encode())
 	} else {
-		if widget.SortBy == "top" {
-			query.Set("t", widget.TopPeriod)
-		}
 		requestURL = fmt.Sprintf("%s/r/%s/%s.json?%s", baseURL, widget.Subreddit, widget.SortBy, query.Encode())
 	}
 
