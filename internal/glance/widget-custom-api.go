@@ -191,7 +191,7 @@ func (req *CustomAPIRequest) initialize() error {
 	}
 
 	for key, value := range req.Headers {
-		httpReq.Header.Add(key, value)
+		httpReq.Header.Set(key, value)
 	}
 
 	if req.BasicAuth.Username != "" || req.BasicAuth.Password != "" {
