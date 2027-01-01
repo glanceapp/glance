@@ -1,0 +1,29 @@
+{{- template "document.html" . }}
+
+{{- define "document-title" }}Page not found{{ end }}
+
+{{- define "document-body" }}
+<div class="flex flex-column body-content">
+    <div class="flex grow items-center justify-center content-bounds" style="padding-bottom: 5rem">
+        <main class="widget-content-frame padding-widget">
+            <p class="uppercase size-h5 color-negative">404</p>
+            <h1 class="size-h2 margin-top-5">Page not found</h1>
+            <p class="color-paragraph margin-top-10">
+                The page <span class="color-base">{{ .Path }}</span> does not exist or has been renamed.
+            </p>
+            {{- if .Pages }}
+            <p class="color-paragraph margin-top-15">Available pages:</p>
+            <ul class="list list-gap-2 margin-top-5">
+                {{- range .Pages }}
+                <li><a class="color-primary" href="{{ $.App.Config.Server.BaseURL }}/{{ .Slug }}">{{ .Title }}</a></li>
+                {{- end }}
+            </ul>
+            {{- end }}
+            <p class="margin-top-15">
+                <a class="color-primary" href="{{ .App.Config.Server.BaseURL }}/">Go to the home page</a>
+            </p>
+        </main>
+    </div>
+    {{ template "footer.html" . }}
+</div>
+{{- end }}

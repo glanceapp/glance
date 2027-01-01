@@ -18,9 +18,10 @@ import (
 )
 
 var (
-	pageTemplate        = mustParseTemplate("page.html", "document.html", "footer.html")
-	pageContentTemplate = mustParseTemplate("page-content.html")
-	manifestTemplate    = mustParseTemplate("manifest.json")
+	pageTemplate         = mustParseTemplate("page.html", "document.html", "footer.html")
+	pageContentTemplate  = mustParseTemplate("page-content.html")
+	notFoundPageTemplate = mustParseTemplate("not-found.html", "document.html", "footer.html")
+	manifestTemplate     = mustParseTemplate("manifest.json")
 )
 
 const STATIC_ASSETS_CACHE_DURATION = 24 * time.Hour
@@ -289,6 +290,12 @@ type templateData struct {
 	Request templateRequestData
 }
 
+type notFoundTemplateData struct {
+	templateData
+	Pages []page
+	Path  string
+}
+
 func (a *application) populateTemplateRequestData(data *templateRequestData, r *http.Request) {
 	theme := &a.Config.Theme.themeProperties
 
@@ -406,10 +413,37 @@ func (a *application) addressOfRequest(r *http.Request) string {
 	return lastIP
 }
 
-func (a *application) handleNotFound(w http.ResponseWriter, _ *http.Request) {
-	// TODO: add proper not found page
+func (a *application) handleNotFound(w http.ResponseWriter, r *http.Request) {
+	// API responses (e.g. the page content fragment) stay plain text; only
+	// full page requests get the themed not found view.
+	if strings.HasPrefix(r.URL.Path, "/api/") {
+		w.WriteHeader(http.StatusNotFound)
+		w.Write([]byte("Page not found"))
+		return
+	}
+
+	data := notFoundTemplateData{
+		templateData: templateData{App: a},
+		Path:         r.URL.Path,
+	}
+	a.populateTemplateRequestData(&data.Request, r)
+
+	// Do not reveal the configured pages to unauthenticated visitors when
+	// authentication is enabled.
+	if !a.RequiresAuth || a.isAuthorized(w, r) {
+		data.Pages = a.Config.Pages
+	}
+
+	var responseBytes bytes.Buffer
+	if err := notFoundPageTemplate.Execute(&responseBytes, data); err != nil {
+		log.Printf("Could not render the not found page: %v", err)
+		w.WriteHeader(http.StatusNotFound)
+		w.Write([]byte("Page not found"))
+		return
+	}
+
 	w.WriteHeader(http.StatusNotFound)
-	w.Write([]byte("Page not found"))
+	w.Write(responseBytes.Bytes())
 }
 
 func (a *application) handleWidgetRequest(w http.ResponseWriter, r *http.Request) {
@@ -444,11 +478,14 @@ func (a *application) VersionedAssetPath(asset string) string {
 		"?v=" + strconv.FormatInt(a.CreatedAt.Unix(), 10)
 }
 
-func (a *application) server() (func() error, func() error) {
+func (a *application) routes() *http.ServeMux {
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("GET /{$}", a.handlePageRequest)
 	mux.HandleFunc("GET /{page}", a.handlePageRequest)
+	// Catch-all so unmatched paths (e.g. /old/page) get the themed not found
+	// page instead of Go's default plain text 404.
+	mux.HandleFunc("/", a.handleNotFound)
 
 	mux.HandleFunc("GET /api/pages/{page}/content/{$}", a.handlePageContentRequest)
 
@@ -492,16 +529,23 @@ func (a *application) server() (func() error, func() error) {
 		w.Write(a.parsedManifest)
 	})
 
-	var absAssetsPath string
 	if a.Config.Server.AssetsPath != "" {
-		absAssetsPath, _ = filepath.Abs(a.Config.Server.AssetsPath)
 		assetsFS := fileServerWithCache(http.Dir(a.Config.Server.AssetsPath), 2*time.Hour)
 		mux.Handle("/assets/{path...}", http.StripPrefix("/assets/", assetsFS))
 	}
 
+	return mux
+}
+
+func (a *application) server() (func() error, func() error) {
+	var absAssetsPath string
+	if a.Config.Server.AssetsPath != "" {
+		absAssetsPath, _ = filepath.Abs(a.Config.Server.AssetsPath)
+	}
+
 	server := http.Server{
 		Addr:              fmt.Sprintf("%s:%d", a.Config.Server.Host, a.Config.Server.Port),
-		Handler:           mux,
+		Handler:           a.routes(),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 	}
