@@ -625,7 +625,10 @@ func fetchPiholeStats(
 }
 
 func fetchPiholeSessionID(instanceURL string, client *http.Client, password string) (string, error) {
-	requestBody := []byte(`{"password":"` + password + `"}`)
+	requestBody, err := json.Marshal(map[string]string{"password": password})
+	if err != nil {
+		return "", fmt.Errorf("encoding authentication request: %v", err)
+	}
 
 	request, err := http.NewRequest("POST", instanceURL+"/api/auth", bytes.NewBuffer(requestBody))
 	if err != nil {

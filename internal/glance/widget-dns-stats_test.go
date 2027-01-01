@@ -1,6 +1,7 @@
 package glance
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -47,5 +48,26 @@ func TestFetchAdguardStatsTimeUnits(t *testing.T) {
 				t.Errorf("graph data present = %v, want %v", hasGraph, tt.wantGraph)
 			}
 		})
+	}
+}
+
+func TestFetchPiholeSessionIDSendsPasswordUnchanged(t *testing.T) {
+	for _, password := range []string{"simple", `quote"inside`, `back\slash`, `new\nline`, "<&>é"} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			var body struct {
+				Password string `json:"password"`
+			}
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+				t.Errorf("password %q: server got invalid JSON: %v", password, err)
+			} else if body.Password != password {
+				t.Errorf("password %q: server got %q", password, body.Password)
+			}
+			w.Write([]byte(`{"session": {"sid": "abc"}}`))
+		}))
+
+		if _, err := fetchPiholeSessionID(server.URL, defaultHTTPClient, password); err != nil {
+			t.Errorf("password %q: unexpected error: %v", password, err)
+		}
+		server.Close()
 	}
 }
