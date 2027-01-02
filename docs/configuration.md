@@ -2110,6 +2110,15 @@ repositories:
   - codeberg:redict/redict
 ```
 
+To specify the headers that will be sent with the request for a repository, use the `headers` property. They take priority over the headers set by `token` and `gitlab-token`. For example, Codeberg rejects requests that use the default user agent, which you can change like this:
+
+```yaml
+repositories:
+  - repository: codeberg:forgejo/forgejo
+    headers:
+      User-Agent: Custom User Agent
+```
+
 ##### `show-source-icon`
 Shows an icon of the source (GitHub/GitLab/Codeberg/Docker Hub) next to the repository name when set to `true`.
 
