@@ -104,8 +104,9 @@ func (r appReleaseList) sortByNewest() appReleaseList {
 }
 
 type releaseRequest struct {
-	IncludePreleases bool   `yaml:"include-prereleases"`
-	Repository       string `yaml:"repository"`
+	IncludePreleases bool              `yaml:"include-prereleases"`
+	Repository       string            `yaml:"repository"`
+	Headers          map[string]string `yaml:"headers"`
 
 	source releaseSource
 	token  *string
@@ -151,6 +152,12 @@ func (r *releaseRequest) UnmarshalYAML(node *yaml.Node) error {
 	}
 
 	return nil
+}
+
+func (r *releaseRequest) setCustomHeaders(httpRequest *http.Request) {
+	for key, value := range r.Headers {
+		httpRequest.Header.Set(key, value)
+	}
 }
 
 func fetchLatestReleases(requests []*releaseRequest) (appReleaseList, error) {
@@ -227,6 +234,7 @@ func fetchLatestGithubRelease(request *releaseRequest) (*appRelease, error) {
 	if request.token != nil {
 		httpRequest.Header.Add("Authorization", "Bearer "+(*request.token))
 	}
+	request.setCustomHeaders(httpRequest)
 
 	var response githubReleaseResponseJson
 
@@ -298,6 +306,7 @@ func fetchLatestDockerHubRelease(request *releaseRequest) (*appRelease, error) {
 	if request.token != nil {
 		httpRequest.Header.Add("Authorization", "Bearer "+(*request.token))
 	}
+	request.setCustomHeaders(httpRequest)
 
 	var tag *dockerHubRepositoryTagResponse
 
@@ -372,6 +381,7 @@ func fetchLatestGitLabRelease(request *releaseRequest) (*appRelease, error) {
 	if request.token != nil {
 		httpRequest.Header.Add("PRIVATE-TOKEN", *request.token)
 	}
+	request.setCustomHeaders(httpRequest)
 
 	response, err := decodeJsonFromRequest[gitlabReleaseResponseJson](defaultHTTPClient, httpRequest)
 	if err != nil {
@@ -405,6 +415,7 @@ func fetchLatestCodebergRelease(request *releaseRequest) (*appRelease, error) {
 	if err != nil {
 		return nil, err
 	}
+	request.setCustomHeaders(httpRequest)
 
 	response, err := decodeJsonFromRequest[codebergReleaseResponseJson](defaultHTTPClient, httpRequest)
 	if err != nil {
