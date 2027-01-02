@@ -2,9 +2,11 @@ package glance
 
 import (
 	"fmt"
+	"html"
 	"html/template"
 	"math"
 	"strconv"
+	"strings"
 
 	"golang.org/x/text/language"
 	"golang.org/x/text/message"
@@ -24,6 +26,7 @@ var globalTemplateFunctions = template.FuncMap{
 	"safeHTML": func(str string) template.HTML {
 		return template.HTML(str)
 	},
+	"urlSrcAttr": urlSrcAttr,
 	"absInt": func(i int) int {
 		return int(math.Abs(float64(i)))
 	},
@@ -88,4 +91,35 @@ func formatApproxNumber(count int) string {
 
 func dynamicRelativeTimeAttrs(t interface{ Unix() int64 }) template.HTMLAttr {
 	return template.HTMLAttr(`data-dynamic-relative-time="` + strconv.FormatInt(t.Unix(), 10) + `"`)
+}
+
+// urlSrcAttr returns a complete `src="..."` attribute for the given URL.
+//
+// html/template escapes parentheses in URL attributes so that the output can
+// also be embedded in unquoted CSS url(...) constructs. This makes some image
+// servers (such as thumbor) serve broken images, since parentheses are legal
+// unencoded in URLs per RFC 3986 yet those servers fail to decode their
+// percent-encoded form. Building the attribute manually keeps them intact
+// while applying the same safety rules as html/template: unsafe schemes are
+// defanged and HTML metacharacters are escaped.
+func urlSrcAttr(url string) template.HTMLAttr {
+	if !isSafeURLScheme(url) {
+		url = "#ZgotmplZ" // same failsafe as html/template
+	}
+
+	return template.HTMLAttr(`src="` + html.EscapeString(url) + `"`)
+}
+
+// isSafeURLScheme mirrors html/template's private isSafeURL: it reports
+// whether the URL is relative or uses the http, https or mailto scheme.
+func isSafeURLScheme(s string) bool {
+	if scheme, _, ok := strings.Cut(s, ":"); ok && !strings.Contains(scheme, "/") {
+		if !strings.EqualFold(scheme, "http") &&
+			!strings.EqualFold(scheme, "https") &&
+			!strings.EqualFold(scheme, "mailto") {
+			return false
+		}
+	}
+
+	return true
 }
